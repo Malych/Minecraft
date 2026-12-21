@@ -1,7 +1,7 @@
 name: Publish serve pack
 
 # Attaches the serve zip to a GitHub Release and writes its SHA-1 into the
-# release body for EmberLoch server.properties (resource-pack + resource-pack-sha1).
+# release body for the server's server.properties (resource-pack + resource-pack-sha1).
 # serve-pack (repo root, one line) names which *.zip is served.
 
 on:
@@ -29,7 +29,7 @@ jobs:
         run: |
           set -euo pipefail
           if [[ ! -f serve-pack ]]; then
-            echo "::error::Missing serve-pack (one line: the zip EmberLoch serves)"
+            echo "::error::Missing serve-pack (one line: the zip the server serves)"
             exit 1
           fi
           ZIP="$(tr -d '[:space:]' < serve-pack)"
@@ -81,7 +81,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          NOTES="EmberLoch resource pack (from \`serve-pack\`).
+          NOTES="Server resource pack (from \`serve-pack\`).
 
           - **asset:** \`${ZIP}\`
           - **resource-pack-sha1:** \`${SHA1}\`
