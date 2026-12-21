@@ -1,0 +1,63 @@
+name: no-local-info
+
+on:
+  pull_request:
+  push:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Scan tracked files
+        env:
+          EXTRA_LOCAL_PATTERNS: ${{ secrets.EXTRA_LOCAL_PATTERNS }}
+          EXTRA_LOCAL_FILENAMES: ${{ secrets.EXTRA_LOCAL_FILENAMES }}
+        run: |
+          set -eu
+          fail=0
+          shopt -s nocasematch
+          scan() {
+            local out status
+            set +e
+            out=$(git -c color.ui=false grep -n -I -i -E "$@" -- .)
+            status=$?
+            set -e
+            if [ "$status" -eq 0 ]; then
+              printf '%s\n' "$out" | cut -d: -f1,2
+              fail=1
+            elif [ "$status" -ne 1 ]; then
+              echo "scan failed" >&2
+              exit "$status"
+            fi
+          }
+          pct='%'
+          app='APP''DATA'
+          envword='envir''on'
+          users='Us''ers'
+          home='ho''me'
+          q="['"'"'"]"
+          pat="${pct}${app}${pct}|${envword}\\[${q}${app}${q}\\]|C:\\\\${users}|[A-Za-z]:\\\\${users}|/${users}/|/${home}/[A-Za-z]"
+          scan -e "$pat"
+          if [ -n "${EXTRA_LOCAL_PATTERNS:-}" ]; then
+            args=()
+            while IFS= read -r line || [ -n "$line" ]; do
+              [ -z "${line//[[:space:]]/}" ] && continue
+              args+=(-e "$line")
+            done <<< "$EXTRA_LOCAL_PATTERNS"
+            [ "${#args[@]}" -eq 0 ] || scan "${args[@]}"
+          fi
+          if [ -n "${EXTRA_LOCAL_FILENAMES:-}" ]; then
+            while IFS= read -r f; do
+              base=$(basename "$f")
+              while IFS= read -r line || [ -n "$line" ]; do
+                [ -z "${line//[[:space:]]/}" ] && continue
+                if [[ "$base" == $line ]]; then
+                  printf '%s:1\n' "$f"
+                  fail=1
+                  break
+                fi
+              done <<< "$EXTRA_LOCAL_FILENAMES"
+            done < <(git ls-files)
+          fi
+          exit "$fail"
